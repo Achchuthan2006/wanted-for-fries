@@ -144,6 +144,11 @@ INTERJECTIONS = [
     "...go ahead.",
     "Roger that.",
     "Stand by, over.",
+    "(long sigh)",
+    "(stifled laugh)",
+    "...she waved again.",
+    "(muffled) not the fries...",
+    "I can't do this today.",
 ]
 
 # Backward-compat aliases so older clients still work

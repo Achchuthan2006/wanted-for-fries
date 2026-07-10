@@ -3792,3 +3792,303 @@ body {
     .fry-glow, .hud-num--bounce { animation-duration: 0.6s !important; }
 }
 
+
+/* ============================================================
+   V2.0 "Magic Pass" — delight details
+   ============================================================ */
+
+/* ---- Near-miss juice ---- */
+.nearmiss-fx {
+    position: absolute;
+    inset: 0;
+    z-index: 24;
+    pointer-events: none;
+}
+.nearmiss-streak {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 64px;
+    transform-origin: left center;
+    animation: nearmiss-streak 0.5s ease-out forwards;
+}
+.nearmiss-fx--left .nearmiss-streak {
+    left: 0;
+    background: linear-gradient(90deg, rgba(255,255,255,0.55), rgba(255,255,255,0) 100%);
+}
+.nearmiss-fx--right .nearmiss-streak {
+    right: 0;
+    transform-origin: right center;
+    background: linear-gradient(270deg, rgba(255,255,255,0.55), rgba(255,255,255,0) 100%);
+}
+@keyframes nearmiss-streak {
+    0%   { opacity: 0; transform: scaleX(0.3); }
+    25%  { opacity: 0.9; }
+    100% { opacity: 0; transform: scaleX(1); }
+}
+.nearmiss-label {
+    position: absolute;
+    left: 50%;
+    top: 60%;
+    transform: translate(-50%, -50%);
+    font-family: 'Fredoka', sans-serif;
+    font-weight: 900;
+    font-size: 20px;
+    letter-spacing: 0.06em;
+    color: #fff;
+    text-transform: uppercase;
+    text-shadow: 0 0 10px rgba(255,255,255,0.5), 2px 2px 0 #1f2937, 0 4px 8px rgba(0,0,0,0.5);
+    animation: nearmiss-label 0.62s cubic-bezier(.22,1.4,.4,1) forwards;
+    white-space: nowrap;
+}
+@keyframes nearmiss-label {
+    0%   { opacity: 0; transform: translate(-50%, -35%) scale(0.6) rotate(-4deg); }
+    30%  { opacity: 1; transform: translate(-50%, -55%) scale(1.1) rotate(2deg); }
+    70%  { opacity: 1; transform: translate(-50%, -60%) scale(1) rotate(0deg); }
+    100% { opacity: 0; transform: translate(-50%, -78%) scale(0.95); }
+}
+
+/* ---- Tunnel signature moment ---- */
+.tunnel-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 23;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse 62% 46% at 50% 58%, rgba(0,0,0,0) 0%, rgba(0,0,0,0.55) 55%, rgba(0,0,0,0.96) 82%);
+    animation: tunnel-in 0.45s ease forwards;
+}
+.tunnel-overlay::before,
+.tunnel-overlay::after {
+    content: "";
+    position: absolute;
+    top: 0; bottom: 0;
+    width: 16%;
+    background: repeating-linear-gradient(0deg, rgba(255,255,255,0.05) 0 2px, rgba(0,0,0,0.5) 2px 60px);
+    animation: tunnel-wall 0.5s linear infinite;
+}
+.tunnel-overlay::before { left: 0; }
+.tunnel-overlay::after  { right: 0; }
+@keyframes tunnel-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tunnel-wall { from { background-position: 0 0; } to { background-position: 0 60px; } }
+
+/* ---- Deadpan GPS nav bubble ---- */
+.gps-bubble {
+    position: absolute;
+    left: 10px;
+    top: 54%;
+    z-index: 26;
+    max-width: 172px;
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    background: rgba(9,18,32,0.9);
+    border: 1px solid rgba(120,200,255,0.45);
+    border-radius: 12px;
+    padding: 8px 10px;
+    color: #cfe8ff;
+    font-family: 'Nunito', sans-serif;
+    font-weight: 700;
+    font-size: 11px;
+    line-height: 1.3;
+    box-shadow: 0 8px 22px rgba(0,0,0,0.45), inset 0 0 12px rgba(60,140,255,0.12);
+    backdrop-filter: blur(6px);
+    transform-origin: left center;
+    animation: gps-in 0.42s cubic-bezier(.22,1.3,.4,1), gps-out 0.5s ease 3.9s forwards;
+}
+.gps-icon { font-size: 14px; line-height: 1.1; }
+@keyframes gps-in  { from { opacity: 0; transform: translateX(-16px) scale(0.9); } to { opacity: 1; transform: translateX(0) scale(1); } }
+@keyframes gps-out { from { opacity: 1; } to { opacity: 0; transform: translateX(-12px); } }
+
+/* ---- Pedestrian filming the chase ---- */
+.prop-ped-phone {
+    position: absolute;
+    top: -4px;
+    right: -11px;
+    font-size: 11px;
+    transform: rotate(-14deg);
+}
+.prop-ped-flash {
+    position: absolute;
+    top: -3px; left: -3px;
+    width: 8px; height: 8px;
+    border-radius: 2px;
+    background: #fff;
+    box-shadow: 0 0 8px 2px rgba(255,255,255,0.9);
+    animation: ped-flash 1.8s ease-in-out infinite;
+}
+@keyframes ped-flash {
+    0%, 62%, 100% { opacity: 0; transform: scale(0.4); }
+    68%           { opacity: 1; transform: scale(1.2); }
+    74%           { opacity: 0.1; }
+    80%           { opacity: 0.9; transform: scale(1); }
+}
+
+/* ---- Storefront with lit windows ---- */
+.prop-storefront {
+    width: 48px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    filter: drop-shadow(0 6px 8px rgba(0,0,0,0.5));
+}
+.prop-storefront-sign {
+    font-family: 'Fredoka', sans-serif;
+    font-weight: 900;
+    font-size: 8px;
+    letter-spacing: 0.05em;
+    color: #0b0f16;
+    background: linear-gradient(180deg, #ff5db1, #ff2e7e);
+    padding: 2px 5px;
+    border-radius: 4px 4px 0 0;
+    box-shadow: 0 0 10px rgba(255,60,140,0.7);
+    text-shadow: 0 0 4px rgba(255,255,255,0.6);
+}
+.prop-storefront-windows {
+    width: 44px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px;
+    padding: 4px;
+    background: #12151c;
+    border: 1px solid #2a2f3a;
+    border-top: none;
+}
+.prop-storefront-windows span {
+    height: 9px;
+    border-radius: 1px;
+    background: rgba(255,205,120,0.9);
+    box-shadow: inset 0 0 4px rgba(255,150,40,0.5);
+}
+.prop-storefront-windows span:nth-child(1) { animation: win-flicker 5.1s infinite; }
+.prop-storefront-windows span:nth-child(2) { background: rgba(120,200,255,0.85); animation: win-flicker 7.3s infinite 0.6s; }
+.prop-storefront-windows span:nth-child(3) { animation: win-flicker 6.2s infinite 1.4s; }
+.prop-storefront-windows span:nth-child(4) { background: rgba(255,170,90,0.9); animation: win-flicker 8.0s infinite 0.3s; }
+@keyframes win-flicker {
+    0%, 92%, 100% { opacity: 1; }
+    94%           { opacity: 0.35; }
+    96%           { opacity: 1; }
+}
+
+/* ---- Animated traffic light ---- */
+.prop-trafficlight { width: 22px; display: flex; flex-direction: column; align-items: center; }
+.prop-trafficlight-pole { width: 3px; height: 20px; background: #3a3f47; border-radius: 2px; order: 2; }
+.prop-trafficlight-box {
+    width: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    background: #14171e;
+    border: 1px solid #2b303a;
+    border-radius: 4px;
+    order: 1;
+}
+.tl-lamp { width: 7px; height: 7px; border-radius: 50%; background: #24272e; }
+.tl-red   { animation: tl-red   6s infinite; }
+.tl-amber { animation: tl-amber 6s infinite; }
+.tl-green { animation: tl-green 6s infinite; }
+@keyframes tl-red   { 0%, 46% { background: #ff3b30; box-shadow: 0 0 7px 2px rgba(255,59,48,0.8); } 50%, 100% { background: #24272e; box-shadow: none; } }
+@keyframes tl-green { 0%, 50% { background: #24272e; box-shadow: none; } 54%, 88% { background: #34d058; box-shadow: 0 0 7px 2px rgba(52,208,88,0.8); } 92%, 100% { background: #24272e; box-shadow: none; } }
+@keyframes tl-amber { 0%, 88% { background: #24272e; box-shadow: none; } 92%, 99% { background: #ffb02e; box-shadow: 0 0 7px 2px rgba(255,176,46,0.8); } 100% { background: #24272e; box-shadow: none; } }
+
+/* ---- Pigeon steals a fry ---- */
+.prop-pigeon {
+    width: 30px;
+    height: 30px;
+    z-index: 6;
+}
+.prop-pigeon-bird {
+    position: absolute;
+    font-size: 18px;
+    animation: pigeon-fly 1.9s ease-in-out forwards;
+    filter: drop-shadow(0 3px 3px rgba(0,0,0,0.4));
+}
+.prop-pigeon-fry {
+    position: absolute;
+    left: 4px; top: 16px;
+    font-size: 12px;
+    animation: pigeon-steal 1.9s ease-in forwards;
+}
+@keyframes pigeon-fly {
+    0%   { transform: translate(0, 20px) scaleX(1); }
+    35%  { transform: translate(6px, 6px) scaleX(1); }
+    55%  { transform: translate(6px, 8px) scaleX(1); }
+    100% { transform: translate(30px, -34px) scaleX(1); opacity: 0; }
+}
+@keyframes pigeon-steal {
+    0%, 45%  { transform: translate(0, 0); opacity: 1; }
+    58%      { transform: translate(2px, -10px); opacity: 1; }
+    100%     { transform: translate(26px, -46px); opacity: 0; }
+}
+
+/* ---- New-record celebration ---- */
+.ticket-record-ribbon {
+    position: absolute;
+    top: -16px;
+    left: 50%;
+    transform: translateX(-50%) rotate(-3deg);
+    background: linear-gradient(180deg, #ffe27a, #FFC72C);
+    color: #7a3b00;
+    font-family: 'Fredoka', sans-serif;
+    font-weight: 900;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    padding: 6px 16px;
+    border-radius: 9999px;
+    border: 2px solid #fff6d6;
+    box-shadow: 0 6px 18px rgba(255,199,44,0.55), 0 0 0 3px rgba(0,0,0,0.05);
+    white-space: nowrap;
+    z-index: 5;
+    animation: ribbon-pop 0.6s cubic-bezier(.34,1.7,.5,1) 0.4s both, ribbon-shine 2.2s ease-in-out 1s infinite;
+}
+@keyframes ribbon-pop {
+    0%   { opacity: 0; transform: translateX(-50%) rotate(-3deg) scale(0.4); }
+    70%  { transform: translateX(-50%) rotate(-3deg) scale(1.12); }
+    100% { opacity: 1; transform: translateX(-50%) rotate(-3deg) scale(1); }
+}
+@keyframes ribbon-shine {
+    0%, 100% { filter: brightness(1); }
+    50%      { filter: brightness(1.18); }
+}
+.record-confetti {
+    position: absolute;
+    inset: 0;
+    z-index: 55;
+    pointer-events: none;
+    overflow: hidden;
+}
+.record-confetti-bit {
+    position: absolute;
+    top: -14px;
+    width: 8px;
+    height: 13px;
+    border-radius: 2px;
+    opacity: 0.95;
+    animation: confetti-fall 2.6s linear forwards;
+}
+@keyframes confetti-fall {
+    0%   { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(105vh) rotate(540deg); opacity: 0.9; }
+}
+
+/* ---- Micro-polish: radio box slides in on change ---- */
+.radio-box { animation: radio-slide-in 0.34s cubic-bezier(.22,1.2,.4,1); }
+@keyframes radio-slide-in {
+    from { opacity: 0.4; transform: translateX(10px); }
+    to   { opacity: 1; transform: translateX(0); }
+}
+
+/* Reduced-motion addendum for the new delight elements */
+@media (prefers-reduced-motion: reduce) {
+    .tunnel-overlay::before,
+    .tunnel-overlay::after,
+    .prop-pigeon,
+    .nearmiss-streak,
+    .prop-ped-flash { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; }
+    .record-confetti { display: none !important; }
+    .ticket-record-ribbon { animation: ribbon-pop 0.3s ease both !important; }
+    .radio-box { animation: none !important; }
+}
+

@@ -101,3 +101,39 @@
 #====================================================================================================
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
+user_problem_statement: "Polish passes (V1.0/V1.1/V2.0 Magic Pass) for 'Wanted for Fries: Angel the Stunt Driver' — improve quality/delight without adding random mechanics or rewriting working systems."
+
+backend:
+  - task: "Radio chatter endpoint (/api/radio) after adding emotive interjections"
+    implemented: true
+    working: true
+    file: "backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Added 5 emotive interjections (sigh/stifled laugh/etc.) to INTERJECTIONS list. Data-only change; endpoint schema unchanged. Verified via curl that POST /api/radio returns valid RadioResponse (line/source/stage/callsign/interjection) for all phases. Needs regression test across phases (serious/confused/exhausted/existential) + legacy aliases (early/mid/late) + scores endpoints."
+        - working: true
+          agent: "testing"
+          comment: "✅ REGRESSION TEST PASSED. Comprehensive testing completed: (1) POST /api/radio tested with all 4 phases (serious/confused/exhausted/existential) - all returned valid RadioResponse schema with non-empty line, valid source (scripted/ai), correct stage, non-empty callsign, and interjection as string. (2) Legacy aliases (early->serious, mid->confused, late->existential) all mapped correctly. (3) Called /api/radio 15 times - all succeeded, exercised random scripted(10)/AI(5) branch and interjection chance (1/15=6.7%). (4) POST /api/scores returned valid ScoreRecord with uuid id, player, distance, fries, timestamp. (5) GET /api/scores/top returned sorted array (max 10) by distance descending, submitted score appeared. No 5xx errors, no schema mismatches, no missing fields. Data-only change (added emotive interjections) did not break any functionality."
+
+metadata:
+  created_by: "main_agent"
+  version: "2.0"
+  test_sequence: 1
+  run_ui: false
+
+test_plan:
+  current_focus:
+    - "Radio chatter endpoint (/api/radio) after adding emotive interjections"
+  stuck_tasks: []
+  test_all: false
+  test_priority: "high_first"
+
+agent_communication:
+    - agent: "main"
+      message: "Only backend change this pass is data-only additions to the INTERJECTIONS list in server.py. Please regression-test POST /api/radio for phases serious/confused/exhausted/existential and legacy aliases early/mid/late (each must return a non-empty line, valid stage, valid callsign, and interjection is a string). Also smoke-test POST /api/scores and GET /api/scores/top. Do NOT test frontend."
+    - agent: "testing"
+      message: "✅ Regression testing complete. All backend endpoints working correctly after data-only change. Tested 10 scenarios: 4 phases, 3 legacy aliases, 15 random calls, scores submit, and scores top. All passed with valid schemas. No errors detected. Backend is stable and ready."

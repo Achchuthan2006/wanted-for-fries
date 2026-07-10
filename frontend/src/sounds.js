@@ -275,6 +275,74 @@ export const sfx = {
             k.stop(c.currentTime + 0.4);
         }, 750);
     },
+    // Near-miss air whoosh, stereo-panned to the side the danger passed (dir: -1 left, 1 right).
+    whoosh: (dir = 0) => {
+        const c = getCtx();
+        if (!c || !unlocked) return;
+        const t0 = c.currentTime;
+        const dur = 0.32;
+        const buf = c.createBuffer(1, Math.floor(c.sampleRate * dur), c.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) {
+            const env = Math.sin((Math.PI * i) / data.length);
+            data[i] = (Math.random() * 2 - 1) * env * 0.6;
+        }
+        const src = c.createBufferSource();
+        src.buffer = buf;
+        const bp = c.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(500, t0);
+        bp.frequency.exponentialRampToValueAtTime(2600, t0 + dur);
+        bp.Q.value = 1.2;
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.14, t0 + 0.05);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        let node = src.connect(bp).connect(g);
+        if (typeof c.createStereoPanner === 'function') {
+            const pan = c.createStereoPanner();
+            pan.pan.value = Math.max(-1, Math.min(1, dir));
+            node = g.connect(pan);
+        }
+        node.connect(getBus());
+        src.start(t0);
+    },
+    // Dramatic exhausted officer sigh (breathy descending noise + soft tone).
+    sigh: () => {
+        const c = getCtx();
+        if (!c || !unlocked) return;
+        const t0 = c.currentTime;
+        const dur = 0.7;
+        const buf = c.createBuffer(1, Math.floor(c.sampleRate * dur), c.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) {
+            const env = Math.pow(1 - i / data.length, 1.4);
+            data[i] = (Math.random() * 2 - 1) * env * 0.5;
+        }
+        const src = c.createBufferSource();
+        src.buffer = buf;
+        const bp = c.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(900, t0);
+        bp.frequency.exponentialRampToValueAtTime(360, t0 + dur);
+        bp.Q.value = 2.5;
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.09, t0 + 0.12);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        src.connect(bp).connect(g).connect(getBus());
+        src.start(t0);
+        // Faint vocal-ish tone underneath
+        tone({ freq: 240, type: 'sine', dur: 0.55, gain: 0.05, slide: -90 });
+    },
+    // Celebratory chime for a new personal best.
+    recordChime: () => {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+        notes.forEach((f, i) => {
+            setTimeout(() => tone({ freq: f, type: 'triangle', dur: 0.5, gain: 0.13 }), i * 90);
+        });
+        setTimeout(() => tone({ freq: 1568, type: 'sine', dur: 0.7, gain: 0.1 }), notes.length * 90);
+    },
 };
 
 // ============================================================
@@ -311,12 +379,66 @@ class MusicEngine {
         this.fadeMasterTo(0.55, 0.5);
         const beatMs = (60 / this.bpm) * 1000 / 2; // 8th-note pulse
         this.timer = setInterval(() => this._tick(), beatMs);
+        this.startAmbient();
     }
     stop() {
         if (this.timer) { clearInterval(this.timer); this.timer = null; }
         this.fadeMasterTo(0.0001, 0.4);
         this.stopHeartbeat();
         this.stopSiren();
+        this.stopAmbient();
+    }
+    // -------- Ambient bed: low engine hum + soft wind (continuous, very quiet) --------
+    startAmbient() {
+        if (this._ambientOn) return;
+        this._ambientOn = true;
+        const c = this.c;
+        const t = c.currentTime;
+        // Engine hum: two detuned low saws through a lowpass, with slow LFO wobble
+        this._engGain = c.createGain();
+        this._engGain.gain.setValueAtTime(0.0001, t);
+        this._engGain.gain.exponentialRampToValueAtTime(0.05, t + 1.2);
+        const lp = c.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 240;
+        this._eng1 = c.createOscillator(); this._eng1.type = 'sawtooth'; this._eng1.frequency.value = 58;
+        this._eng2 = c.createOscillator(); this._eng2.type = 'sawtooth'; this._eng2.frequency.value = 61.5;
+        this._engLfo = c.createOscillator(); this._engLfo.type = 'sine'; this._engLfo.frequency.value = 6;
+        this._engLfoGain = c.createGain(); this._engLfoGain.gain.value = 4;
+        this._engLfo.connect(this._engLfoGain);
+        this._engLfoGain.connect(this._eng1.frequency);
+        this._eng1.connect(lp); this._eng2.connect(lp);
+        lp.connect(this._engGain).connect(this.master);
+        this._eng1.start(t); this._eng2.start(t); this._engLfo.start(t);
+        // Wind: looping filtered noise
+        const dur = 2.0;
+        const buf = c.createBuffer(1, Math.floor(c.sampleRate * dur), c.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1);
+        this._wind = c.createBufferSource();
+        this._wind.buffer = buf; this._wind.loop = true;
+        const bp = c.createBiquadFilter();
+        bp.type = 'bandpass'; bp.frequency.value = 620; bp.Q.value = 0.6;
+        this._windGain = c.createGain();
+        this._windGain.gain.setValueAtTime(0.0001, t);
+        this._windGain.gain.exponentialRampToValueAtTime(0.03, t + 1.5);
+        this._wind.connect(bp).connect(this._windGain).connect(this.master);
+        this._wind.start(t);
+    }
+    stopAmbient() {
+        if (!this._ambientOn) return;
+        this._ambientOn = false;
+        const c = this.c;
+        const t = c.currentTime;
+        [this._engGain, this._windGain].forEach((g) => {
+            if (!g) return;
+            g.gain.cancelScheduledValues(t);
+            g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+        });
+        const stopAt = t + 0.5;
+        [this._eng1, this._eng2, this._engLfo, this._wind].forEach((n) => { try { n && n.stop(stopAt); } catch { /* noop */ } });
+        this._eng1 = this._eng2 = this._engLfo = this._wind = null;
     }
     setIntensity(n) {
         this.intensity = Math.max(0, Math.min(3, n));

@@ -48,6 +48,7 @@ export const ACHIEVEMENTS = {
     wanted:        { title: "Wanted",             emoji: "🚨", desc: "Took your first hit." },
     bus_dodger:    { title: "Bus Dodger",         emoji: "🚌", desc: "Survived the crossing bus." },
     radio_existential: { title: "Existentially Wanted", emoji: "🌀", desc: "Reached the existential radio stage." },
+    ghost:         { title: "Ghost",              emoji: "🕳️", desc: "Vanished into a tunnel and lost the cops." },
 };
 
 export function unlockAchievement(key) {

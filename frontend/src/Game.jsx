@@ -113,6 +113,18 @@ const FLIP_BILLBOARDS = [
     ["REPORT RECKLESS DRIVERS", "SHE KNOWS. SHE WAVED."],
 ];
 
+// Deadpan in-car GPS lines — the navigator is also losing the plot.
+const GPS_LINES = [
+    "Recalculating… Actually… I have no idea.",
+    "In 200 meters, reconsider your life.",
+    "Destination: unclear. Vibes: immaculate.",
+    "Make a legal U-turn. Ha. As if.",
+    "Rerouting around your poor decisions.",
+    "You have arrived. Emotionally.",
+    "Turn left. Or don't. I'm just a GPS.",
+    "Nearest drive-thru: behind three squad cars.",
+];
+
 
 // ---------- Radio Subtitle (typewriter + voice filter visual) ----------
 function RadioBox({ radio }) {
@@ -580,7 +592,43 @@ function WorldPropView({ p, shellW }) {
         return (
             <div className={`prop-pedestrian prop-side-${p.side}`} style={sideStyle}>
                 <span className="prop-ped-emoji">{p.content}</span>
-                <span className="prop-ped-reaction" aria-hidden>❗</span>
+                {p.recording ? (
+                    <span className="prop-ped-phone" aria-hidden>
+                        📱<span className="prop-ped-flash" />
+                    </span>
+                ) : (
+                    <span className="prop-ped-reaction" aria-hidden>❗</span>
+                )}
+            </div>
+        );
+    }
+    if (p.kind === "storefront") {
+        return (
+            <div className={`prop-storefront prop-side-${p.side}`} style={sideStyle}>
+                <div className="prop-storefront-sign">{p.content}</div>
+                <div className="prop-storefront-windows">
+                    <span /><span /><span /><span />
+                </div>
+            </div>
+        );
+    }
+    if (p.kind === "trafficlight") {
+        return (
+            <div className={`prop-trafficlight prop-side-${p.side}`} style={sideStyle}>
+                <div className="prop-trafficlight-pole" />
+                <div className="prop-trafficlight-box">
+                    <span className="tl-lamp tl-red" />
+                    <span className="tl-lamp tl-amber" />
+                    <span className="tl-lamp tl-green" />
+                </div>
+            </div>
+        );
+    }
+    if (p.kind === "pigeon") {
+        return (
+            <div className={`prop-pigeon prop-side-${p.side}`} style={sideStyle} data-testid="prop-pigeon">
+                <span className="prop-pigeon-bird">{p.content}</span>
+                <span className="prop-pigeon-fry" aria-hidden>🍟</span>
             </div>
         );
     }
@@ -745,19 +793,39 @@ function CaughtCutscene({ onDone }) {
 }
 
 // ---------- Ticket Game Over ----------
-function GameOverTicket({ distance, fries, dodged, onRestart, onTitle, onReplay }) {
+function GameOverTicket({ distance, fries, dodged, nearMisses = 0, newRecord = false, onRestart, onTitle, onReplay }) {
     const [showSecret, setShowSecret] = useState(false);
     useEffect(() => {
         const t = setTimeout(() => setShowSecret(true), 1300);
         return () => clearTimeout(t);
     }, []);
+    // Celebrate a new personal best: chime + confetti.
+    useEffect(() => {
+        if (!newRecord) return;
+        const t = setTimeout(() => sfx.recordChime(), 550);
+        return () => clearTimeout(t);
+    }, [newRecord]);
 
     const trafficLawsViolated = 3 + Math.floor(distance / 70);
     const propertyDamage = (distance * 47 + fries * 200 + 1437).toLocaleString();
 
     return (
         <div className="absolute inset-0 z-50 flex flex-col items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto py-6">
+            {newRecord && (
+                <div className="record-confetti" aria-hidden data-testid="record-confetti">
+                    {Array.from({ length: 22 }).map((_, i) => (
+                        <span key={i} className="record-confetti-bit" style={{
+                            left: `${(i * 37 + 5) % 100}%`,
+                            animationDelay: `${(i % 6) * 0.12}s`,
+                            background: ["#FFC72C", "#DA291C", "#4ade80", "#60a5fa", "#f472b6"][i % 5],
+                        }} />
+                    ))}
+                </div>
+            )}
             <div className="ticket ticket-printed" data-testid="ticket-modal">
+                {newRecord && (
+                    <div className="ticket-record-ribbon" data-testid="new-record">🏆 NEW RECORD!</div>
+                )}
                 <div className="flex justify-center mb-2">
                     <span className="badge">CITY POLICE • CITATION</span>
                 </div>
@@ -777,6 +845,7 @@ function GameOverTicket({ distance, fries, dodged, onRestart, onTitle, onReplay 
                 <div className="ticket-section-label">FINAL STATS</div>
                 <div className="row"><span>Fries Saved</span><b data-testid="ticket-fries">{fries} 🍟</b></div>
                 <div className="row"><span>Distance Escaped</span><b data-testid="ticket-distance">{distance} m</b></div>
+                <div className="row"><span>Close Calls</span><b data-testid="ticket-nearmiss">{nearMisses}</b></div>
                 <div className="row"><span>Traffic Laws Violated</span><b data-testid="ticket-laws">{trafficLawsViolated}</b></div>
                 <div className="row"><span>Property Damage</span><b data-testid="ticket-damage">${propertyDamage}</b></div>
                 <div className="row"><span>Police Cars Dodged</span><b data-testid="ticket-dodged">{dodged}</b></div>
@@ -859,6 +928,11 @@ export default function Game() {
     const [worldProps, setWorldProps] = useState([]); // ambient props that scroll {id, kind, side, y, content}
     const [eventBanner, setEventBanner] = useState(null); // {id, text, kind}
     const [chopper, setChopper] = useState(false);
+    const [nearMissFx, setNearMissFx] = useState(null); // {id, side, label}
+    const [gps, setGps] = useState(null); // {id, text} deadpan nav bubble
+    const [tunnel, setTunnel] = useState(false); // rare signature "lost in tunnel" moment
+    const [newRecord, setNewRecord] = useState(false);
+    const gpsTimerRef = useRef(9000);
     const weatherRef = useRef("sunny");
     const worldTimerRef = useRef(0);
     const eventTimerRef = useRef(0);
@@ -951,6 +1025,7 @@ export default function Game() {
             fries: 0,
             distance: 0,
             dodged: 0,
+            nearMisses: 0,
         };
         setLane(1);
         setDistance(0);
@@ -985,6 +1060,10 @@ export default function Game() {
         setWorldProps([]);
         setEventBanner(null);
         setChopper(false);
+        setNearMissFx(null);
+        setGps(null);
+        setTunnel(false);
+        gpsTimerRef.current = 9000;
         worldTimerRef.current = 0;
         // Pre-charge event timer so the FIRST event fires around 6-7s into play
         eventTimerRef.current = 6000;
@@ -1063,6 +1142,11 @@ export default function Game() {
             }, { timeout: 8000 });
             if (res.data?.line) {
                 sfx.radioStatic();
+                const stg = res.data.stage || phase;
+                // A weary officer occasionally sighs into the radio (exhausted/existential).
+                if ((stg === "exhausted" || stg === "existential") && Math.random() < 0.4) {
+                    setTimeout(() => sfx.sigh(), 260);
+                }
                 setRadio({
                     line: res.data.line,
                     callsign: res.data.callsign || "Unit-7",
@@ -1180,6 +1264,12 @@ export default function Game() {
                     distance: stateRef.current.distance,
                     fries: stateRef.current.fries,
                 }).catch(() => {});
+                // Detect a new personal best BEFORE recording it.
+                const prevBest = getBest();
+                const isRecord =
+                    stateRef.current.distance > prevBest.distance ||
+                    stateRef.current.fries > prevBest.fries;
+                setNewRecord(isRecord);
                 recordRun({ distance: stateRef.current.distance, fries: stateRef.current.fries });
                 // Trigger caught cutscene before ticket
                 setScreen("caught");
@@ -1218,6 +1308,17 @@ export default function Game() {
             setTimeout(() => {
                 setEventBanner((b) => (b && b.id === id ? null : b));
             }, 2400);
+        };
+
+        // Near-miss reward: edge whoosh streak + rotating "phew" label, count-aware.
+        const NEARMISS_LABELS = ["WHOOSH!", "CLOSE!", "PHEW!", "SO CLOSE", "BARELY!"];
+        const triggerNearMiss = (side) => {
+            const n = stateRef.current.nearMisses || 0;
+            const label = n % 7 === 0 && n > 0 ? "DAREDEVIL!" : NEARMISS_LABELS[n % NEARMISS_LABELS.length];
+            const id = Date.now() + Math.random();
+            setNearMissFx({ id, side, label });
+            setTimeout(() => setNearMissFx((f) => (f && f.id === id ? null : f)), 620);
+            vibrate(18);
         };
 
         const startFrenzy = () => {
@@ -1379,8 +1480,8 @@ export default function Game() {
             if (worldTimerRef.current > 950) {
                 worldTimerRef.current = 0;
                 const r = Math.random();
-                let kind, side, content, flipTo = null;
-                if (r < 0.30) {
+                let kind, side, content, flipTo = null, recording = false;
+                if (r < 0.24) {
                     kind = "billboard";
                     side = Math.random() < 0.5 ? "left" : "right";
                     // ~28% of billboards are the deadpan "flip" gag (Drive Safe → We Tried.)
@@ -1393,16 +1494,32 @@ export default function Game() {
                             Math.floor(Math.random() * billboardJokesRef.current.length)
                         ];
                     }
-                } else if (r < 0.55) {
+                } else if (r < 0.42) {
                     kind = "neon";
                     side = Math.random() < 0.5 ? "left" : "right";
                     const neons = ["DINER", "OPEN", "PIZZA", "BAR", "24/7", "BURGERS", "TACOS"];
                     content = neons[Math.floor(Math.random() * neons.length)];
-                } else if (r < 0.85) {
+                } else if (r < 0.60) {
+                    kind = "storefront";
+                    side = Math.random() < 0.5 ? "left" : "right";
+                    const stores = ["FRYS", "MOTEL", "DELI", "LAUNDRY", "ARCADE"];
+                    content = stores[Math.floor(Math.random() * stores.length)];
+                } else if (r < 0.82) {
                     kind = "pedestrian";
                     side = Math.random() < 0.5 ? "left" : "right";
                     const peds = ["🚶", "🧍", "🚶‍♀️", "🧍‍♂️", "👨‍🍳"];
                     content = peds[Math.floor(Math.random() * peds.length)];
+                    // ~45% of onlookers whip out a phone to film the chase.
+                    recording = Math.random() < 0.45;
+                } else if (r < 0.90) {
+                    kind = "trafficlight";
+                    side = Math.random() < 0.5 ? "left" : "right";
+                    content = "";
+                } else if (r < 0.955) {
+                    // A pigeon swoops in and makes off with a fry. Rare, delightful.
+                    kind = "pigeon";
+                    side = Math.random() < 0.5 ? "left" : "right";
+                    content = "🐦";
                 } else {
                     kind = "streetlight";
                     side = Math.random() < 0.5 ? "left" : "right";
@@ -1411,7 +1528,7 @@ export default function Game() {
                 const pid = Math.random().toString(36).slice(2);
                 setWorldProps((arr) => [
                     ...arr.slice(-9),
-                    { id: pid, kind, side, y: -80, content, flipTo },
+                    { id: pid, kind, side, y: -80, content, flipTo, recording },
                 ]);
             }
             // Move world props down and prune
@@ -1422,10 +1539,32 @@ export default function Game() {
                 return updated;
             });
 
+            // Deadpan GPS nav bubble — ambient humor, never interrupts play
+            gpsTimerRef.current -= dt;
+            if (gpsTimerRef.current <= 0) {
+                gpsTimerRef.current = 16000 + Math.random() * 10000;
+                const text = GPS_LINES[Math.floor(Math.random() * GPS_LINES.length)];
+                const id = Date.now() + Math.random();
+                setGps({ id, text });
+                setTimeout(() => setGps((g) => (g && g.id === id ? null : g)), 4400);
+            }
+
             // Random world events ~every 12s after first 8s
             eventTimerRef.current += dt;
             if (eventTimerRef.current > 12000 && s.distance > 60) {
                 eventTimerRef.current = 0;
+                // Rare SIGNATURE moment (~12% after 400m): the tunnel — the law loses her, briefly.
+                if (s.distance > 400 && Math.random() < 0.12) {
+                    setTunnel(true);
+                    showEventBanner("🕳️ INTO THE TUNNEL…");
+                    setPolicePanic(true);
+                    setTimeout(() => {
+                        setTunnel(false);
+                        setPolicePanic(false);
+                        showEventBanner("😮‍💨 …LOST 'EM! (for now)");
+                        pushAchievement("ghost");
+                    }, 2600);
+                } else {
                 const which = Math.random();
                 if (which < 0.30) {
                     // FOOD TRUCK EXPLOSION — spawn extra fries in all lanes
@@ -1476,6 +1615,7 @@ export default function Game() {
                             x: LANES[it.lane] * width,
                         });
                     });
+                }
                 }
             }
 
@@ -1561,7 +1701,11 @@ export default function Game() {
                     now - lastNearMissRef.current > 1500
                 ) {
                     lastNearMissRef.current = now;
+                    const side = e.laneIdx > s.lane ? 1 : -1;
+                    sfx.whoosh(side);
                     if (e.type === "civilian") sfx.horn();
+                    s.nearMisses = (s.nearMisses || 0) + 1;
+                    triggerNearMiss(side);
                     // Brief slow-mo for cinematic near-miss
                     slowMoRef.current = true;
                     setSlowMo(true);
@@ -1907,6 +2051,29 @@ export default function Game() {
             {/* Flash effects */}
             {flashes.map((id) => <div key={id} className="flash-red" />)}
 
+            {/* Near-miss juice: side whoosh streak + label */}
+            {nearMissFx && (
+                <div
+                    key={nearMissFx.id}
+                    className={`nearmiss-fx nearmiss-fx--${nearMissFx.side === 1 ? "right" : "left"}`}
+                    data-testid="nearmiss-fx"
+                >
+                    <span className="nearmiss-streak" aria-hidden />
+                    <span className="nearmiss-label">{nearMissFx.label}</span>
+                </div>
+            )}
+
+            {/* Rare signature: tunnel darkness (police lose Angel) */}
+            {tunnel && <div className="tunnel-overlay" data-testid="tunnel-overlay" aria-hidden />}
+
+            {/* Deadpan GPS nav bubble */}
+            {screen === "playing" && gps && (
+                <div key={gps.id} className="gps-bubble" data-testid="gps-bubble">
+                    <span className="gps-icon" aria-hidden>🧭</span>
+                    <span className="gps-text">{gps.text}</span>
+                </div>
+            )}
+
             {/* Event banner */}
             {eventBanner && (
                 <div className="event-banner" data-testid="event-banner">
@@ -1957,6 +2124,8 @@ export default function Game() {
                     distance={distance}
                     fries={fries}
                     dodged={dodged}
+                    nearMisses={stateRef.current.nearMisses || 0}
+                    newRecord={newRecord}
                     onRestart={startGame}
                     onTitle={() => setScreen("title")}
                     onReplay={() => setScreen("caught")}
