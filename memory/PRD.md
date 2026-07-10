@@ -53,3 +53,22 @@ obstacles (cones, civilian cars, barriers), score & fries counter, game-over tic
   prefers-reduced-motion media query calms decorative loops/shake/flash.
 - Humor: deadpan "flip" billboards (DRIVE SAFE -> WE TRIED., etc.) via world-prop system.
 - Files touched: frontend/src/index.css, sounds.js, meta.js, Game.jsx. Backend unchanged.
+
+## V2.0 "Magic Pass" (2026-07)
+- Delight/ambient (Game.jsx + index.css, non-interrupting): pigeon steals a fry;
+  pedestrian films the chase (phone + camera flash); animated traffic lights;
+  storefronts with flickering lit windows; deadpan GPS nav bubble (GPS_LINES).
+- Signature rare event: TUNNEL — police briefly lose Angel (dark vignette + panic),
+  grants "ghost" achievement (meta.js).
+- Player satisfaction: near-miss now rewards with a side-panned whoosh (sfx.whoosh),
+  a rotating "PHEW/CLOSE/DAREDEVIL" label, haptic, and a tracked "Close Calls" stat;
+  NEW RECORD celebration on the ticket (gold ribbon + confetti + sfx.recordChime),
+  detected via getBest() before recordRun().
+- Audio (sounds.js): ambient bed = low engine hum (detuned saws + LFO) + soft wind,
+  started/stopped with music; sfx.whoosh (StereoPanner), sfx.sigh (weary officer),
+  sfx.recordChime. Weary officers occasionally sigh on exhausted/existential radio.
+- Police personality (server.py): added emotive INTERJECTIONS (sigh/stifled laugh/etc.).
+- Micro-polish: radio box slides in on new line; reduced-motion addendum covers all
+  new decorative animations.
+- Backend regression: PASS (deep_testing_backend_v2) — /api/radio all phases + legacy
+  aliases, /api/scores, /api/scores/top all valid.
