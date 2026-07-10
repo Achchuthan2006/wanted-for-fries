@@ -120,14 +120,52 @@ body {
     }
 }
 
+/* Seamless top-down city road — scrolls perfectly (no tiling seam).
+   Layer order (top = drawn last): moving tar seams, fine grain, static cross-section. */
 .road {
     position: absolute;
     inset: 0;
-    background-image: url('https://static.prod-images.emergentagent.com/jobs/f6836503-9171-41cb-82ba-84c20e30f37b/images/419f514d17926a46dbbbf352aaa875f6102653655ae64a27af96bf7c32ec3bee.png');
-    background-size: 100% auto;
-    background-repeat: repeat-y;
-    background-position: center top;
+    background-color: #2b2f37;
+    background-image:
+        /* Moving tar expansion joints (horizontal, every 96px) */
+        repeating-linear-gradient(0deg,
+            rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 2px,
+            rgba(0,0,0,0.0) 3px, rgba(0,0,0,0.0) 94px,
+            rgba(0,0,0,0.22) 96px),
+        /* Moving fine asphalt grain */
+        repeating-linear-gradient(0deg,
+            rgba(255,255,255,0.020) 0px, rgba(255,255,255,0.020) 1px,
+            rgba(0,0,0,0.0) 2px, rgba(0,0,0,0.0) 7px),
+        /* Static road cross-section: sidewalk | curb | gutter | edge line | asphalt | ... */
+        linear-gradient(90deg,
+            #141821 0%,  #141821 7%,
+            #3d434d 7%,   #3d434d 8.4%,                 /* left curb highlight */
+            #1c2027 8.4%, #1c2027 10.4%,                /* gutter shadow */
+            rgba(240,240,235,0.55) 10.4%, rgba(240,240,235,0.55) 11.3%, /* left edge line */
+            #2c3038 11.3%, #363b45 50%, #2c3038 88.7%,  /* asphalt crown */
+            rgba(240,240,235,0.55) 88.7%, rgba(240,240,235,0.55) 89.6%, /* right edge line */
+            #1c2027 89.6%, #1c2027 91.6%,               /* gutter shadow */
+            #3d434d 91.6%, #3d434d 93%,                 /* right curb highlight */
+            #141821 93%,  #141821 100%);
+    background-size: 100% 96px, 100% 7px, 100% 100%;
+    background-repeat: repeat-y, repeat-y, repeat-y;
+    background-position: center 0;
     will-change: background-position;
+}
+/* Baked depth: horizon darkening at top + soft foreground lift (non-scrolling) */
+.road::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+        linear-gradient(180deg,
+            rgba(6,8,12,0.55) 0%,
+            rgba(6,8,12,0.0) 26%,
+            rgba(6,8,12,0.0) 74%,
+            rgba(0,0,0,0.28) 100%),
+        radial-gradient(ellipse 120% 60% at 50% 42%,
+            rgba(255,255,255,0.05) 0%, rgba(0,0,0,0) 60%);
 }
 
 .sprite {
@@ -2032,6 +2070,43 @@ body {
 }
 .prop-billboard.prop-side-right .prop-billboard-frame span { color: #FFC72C; }
 
+/* Flip billboard — text changes its mind mid-chase (Drive Safe -> We Tried.) */
+.prop-billboard-flip {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+.prop-billboard-flip > span {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Fredoka', sans-serif;
+    font-weight: 900;
+    font-size: 8.5px;
+    color: #DA291C;
+    text-transform: uppercase;
+    text-align: center;
+    line-height: 1.05;
+    letter-spacing: 0.04em;
+    text-shadow: 0 1px 0 rgba(0,0,0,0.15);
+    backface-visibility: hidden;
+}
+.prop-billboard.prop-side-right .prop-billboard-flip > span { color: #FFC72C; }
+.prop-billboard-flip-a { animation: billboard-flip-a 4.2s ease-in-out 1.1s forwards; }
+.prop-billboard-flip-b { opacity: 0; animation: billboard-flip-b 4.2s ease-in-out 1.1s forwards; }
+@keyframes billboard-flip-a {
+    0%, 34%  { opacity: 1; transform: rotateX(0deg); }
+    42%, 100% { opacity: 0; transform: rotateX(90deg); }
+}
+@keyframes billboard-flip-b {
+    0%, 42%  { opacity: 0; transform: rotateX(-90deg); }
+    50%, 100% { opacity: 1; transform: rotateX(0deg); }
+}
+
+
 /* Neon signs */
 .prop-neon {
     width: 60px;
@@ -3138,6 +3213,63 @@ body {
     gap: 10px;
 }
 
+/* ===== Sound toggle + pause settings ===== */
+.sound-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: rgba(8,12,20,0.7);
+    border: 2px solid rgba(255,199,44,0.75);
+    color: #FFC72C;
+    border-radius: 9999px;
+    padding: 7px 14px 7px 11px;
+    font-family: 'Fredoka', sans-serif;
+    font-weight: 700;
+    font-size: 12px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+    transition: transform 90ms ease, border-color 160ms ease, color 160ms ease, background 160ms ease;
+}
+.sound-toggle:hover { transform: translateY(-1px); }
+.sound-toggle:active { transform: translateY(1px) scale(0.97); }
+.sound-toggle.is-muted {
+    border-color: rgba(255,255,255,0.3);
+    color: rgba(255,255,255,0.55);
+    background: rgba(8,12,20,0.55);
+}
+.sound-toggle-icon { font-size: 15px; line-height: 1; }
+.sound-toggle .sound-toggle-label { line-height: 1; }
+
+/* Title: floated top-right */
+.title-sound-toggle {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    z-index: 20;
+}
+
+/* Pause: settings row */
+.pause-settings {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255,199,44,0.25);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 9px;
+}
+.pause-settings-label {
+    font-family: 'Fredoka', sans-serif;
+    font-weight: 900;
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.45);
+}
+
+
 /* In-HUD pause button */
 .pause-btn {
     position: absolute;
@@ -3621,3 +3753,42 @@ body {
 .lane-btn {
     backdrop-filter: blur(6px);
 }
+
+/* ===========================================================
+   Accessibility — respect the OS "Reduce Motion" preference.
+   Gameplay-critical motion (road scroll, car movement) is JS
+   driven and stays intact; we only calm decorative loops,
+   screen shakes and flashes that can cause discomfort.
+   =========================================================== */
+@media (prefers-reduced-motion: reduce) {
+    .title-fry,
+    .title-shimmer,
+    .title-tagline,
+    .title-wobble,
+    .cta-glow,
+    .title-cta,
+    .speedlines,
+    .rain-layer,
+    .wet-road,
+    .siren,
+    .news-chopper,
+    .car-trail,
+    .spark,
+    .sparkle-burst,
+    .loading-fry,
+    .cine-notes span {
+        animation-duration: 0.001s !important;
+        animation-iteration-count: 1 !important;
+    }
+    /* No jarring full-screen shake / flash */
+    .shake { animation: none !important; }
+    .flash-red { opacity: 0.35 !important; animation: none !important; }
+    .game-shell.tilt-left,
+    .game-shell.tilt-right { transform: none !important; }
+    /* Keep the gentle idle bob but make it barely perceptible */
+    .player-car { animation-duration: 1.4s !important; }
+    .police-car { animation-duration: 1.6s !important; }
+    /* Ease continuous glows */
+    .fry-glow, .hud-num--bounce { animation-duration: 0.6s !important; }
+}
+

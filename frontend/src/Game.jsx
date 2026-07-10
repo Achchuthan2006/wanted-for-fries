@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import axios from "axios";
-import { sfx, unlockAudio, getMusic } from "./sounds";
+import { sfx, unlockAudio, getMusic, setMuted } from "./sounds";
 import {
     pickTip,
     unlockAchievement,
@@ -10,6 +10,8 @@ import {
     vibrate,
     recordRun,
     getBest,
+    getSettings,
+    setSetting,
 } from "./meta";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -102,6 +104,15 @@ const LANES = [0.22, 0.5, 0.78]; // left, center, right (% of width)
 const MAX_HITS = 3;
 const OBSTACLE_TYPES = ["cone", "barrier", "civilian", "civilian"];
 
+// Deadpan "flip" billboards — the sign changes its mind mid-chase.
+const FLIP_BILLBOARDS = [
+    ["DRIVE SAFE", "WE TRIED."],
+    ["SLOW DOWN", "OR DON'T."],
+    ["BUCKLE UP", "FOR FRIES."],
+    ["THINK OF THE KIDS", "THINK OF THE FRIES."],
+    ["REPORT RECKLESS DRIVERS", "SHE KNOWS. SHE WAVED."],
+];
+
 
 // ---------- Radio Subtitle (typewriter + voice filter visual) ----------
 function RadioBox({ radio }) {
@@ -189,7 +200,7 @@ function LoadingScreen({ onDone, duration = 1800 }) {
 }
 
 // ---------- Pause Menu ----------
-function PauseMenu({ onResume, onRestart, onTitle }) {
+function PauseMenu({ onResume, onRestart, onTitle, muted, onToggleMute }) {
     return (
         <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-black/75 backdrop-blur-sm" data-testid="pause-menu">
             <div className="pause-card">
@@ -206,6 +217,10 @@ function PauseMenu({ onResume, onRestart, onTitle }) {
                     <button data-testid="pause-title" className="btn-arcade-secondary text-sm" onClick={onTitle}>
                         ⌂ Title
                     </button>
+                </div>
+                <div className="pause-settings">
+                    <span className="pause-settings-label">Settings</span>
+                    <SoundToggle muted={muted} onToggle={onToggleMute} className="pause-sound-toggle" />
                 </div>
             </div>
         </div>
@@ -228,12 +243,32 @@ function AchievementToast({ ach }) {
 }
 
 
+// ---------- Sound Toggle (used on Title + Pause) ----------
+function SoundToggle({ muted, onToggle, className = "" }) {
+    return (
+        <button
+            type="button"
+            className={`sound-toggle ${muted ? "is-muted" : ""} ${className}`}
+            onClick={onToggle}
+            data-testid="sound-toggle"
+            aria-pressed={muted}
+            aria-label={muted ? "Unmute sound" : "Mute sound"}
+            title={muted ? "Sound off" : "Sound on"}
+        >
+            <span className="sound-toggle-icon" aria-hidden>{muted ? "🔇" : "🔊"}</span>
+            <span className="sound-toggle-label">{muted ? "Muted" : "Sound"}</span>
+        </button>
+    );
+}
+
+
 // ---------- Animated Title Screen ----------
-function TitleScreen({ onStart, difficulty, setDifficulty }) {
+function TitleScreen({ onStart, difficulty, setDifficulty, muted, onToggleMute }) {
     const [daily] = useState(() => getDailyChallenge());
     const [best] = useState(() => getBest());
     return (
         <div className="absolute inset-0 z-50 flex flex-col items-center justify-center p-6 bg-black/70 backdrop-blur-sm overflow-hidden">
+            <SoundToggle muted={muted} onToggle={onToggleMute} className="title-sound-toggle" />
             {/* Animated background: falling fries */}
             <div className="title-fries">
                 {Array.from({ length: 10 }).map((_, i) => (
@@ -521,7 +556,14 @@ function WorldPropView({ p, shellW }) {
                 <div className="prop-billboard-pole" />
                 <div className="prop-billboard-board">
                     <div className="prop-billboard-frame">
-                        <span>{p.content}</span>
+                        {p.flipTo ? (
+                            <span className="prop-billboard-flip" data-testid="billboard-flip">
+                                <span className="prop-billboard-flip-a">{p.content}</span>
+                                <span className="prop-billboard-flip-b">{p.flipTo}</span>
+                            </span>
+                        ) : (
+                            <span>{p.content}</span>
+                        )}
                     </div>
                 </div>
             </div>
@@ -849,6 +891,19 @@ export default function Game() {
     const [paused, setPaused] = useState(false);
     const pausedRef = useRef(false);
     useEffect(() => { pausedRef.current = paused; }, [paused]);
+
+    // Sound preference (persisted). Apply on mount + whenever toggled.
+    const [muted, setMutedState] = useState(() => getSettings().muted);
+    useEffect(() => { setMuted(muted); }, [muted]);
+    const toggleMute = useCallback(() => {
+        setMutedState((prev) => {
+            const next = !prev;
+            setSetting("muted", next);
+            setMuted(next);
+            if (!next) { unlockAudio(); sfx.swerve(); } // small confirmation blip when unmuting
+            return next;
+        });
+    }, []);
 
     const shellRef = useRef(null);
     const roadRef = useRef(null);
@@ -1324,13 +1379,20 @@ export default function Game() {
             if (worldTimerRef.current > 950) {
                 worldTimerRef.current = 0;
                 const r = Math.random();
-                let kind, side, content;
+                let kind, side, content, flipTo = null;
                 if (r < 0.30) {
                     kind = "billboard";
                     side = Math.random() < 0.5 ? "left" : "right";
-                    content = billboardJokesRef.current[
-                        Math.floor(Math.random() * billboardJokesRef.current.length)
-                    ];
+                    // ~28% of billboards are the deadpan "flip" gag (Drive Safe → We Tried.)
+                    if (Math.random() < 0.28) {
+                        const flip = FLIP_BILLBOARDS[Math.floor(Math.random() * FLIP_BILLBOARDS.length)];
+                        content = flip[0];
+                        flipTo = flip[1];
+                    } else {
+                        content = billboardJokesRef.current[
+                            Math.floor(Math.random() * billboardJokesRef.current.length)
+                        ];
+                    }
                 } else if (r < 0.55) {
                     kind = "neon";
                     side = Math.random() < 0.5 ? "left" : "right";
@@ -1349,7 +1411,7 @@ export default function Game() {
                 const pid = Math.random().toString(36).slice(2);
                 setWorldProps((arr) => [
                     ...arr.slice(-9),
-                    { id: pid, kind, side, y: -80, content },
+                    { id: pid, kind, side, y: -80, content, flipTo },
                 ]);
             }
             // Move world props down and prune
@@ -1868,6 +1930,8 @@ export default function Game() {
                     onStart={() => { unlockAudio(); setScreen("loading"); }}
                     difficulty={difficulty}
                     setDifficulty={setDifficulty}
+                    muted={muted}
+                    onToggleMute={toggleMute}
                 />
             )}
             {screen === "loading" && (
@@ -1878,6 +1942,8 @@ export default function Game() {
                     onResume={() => { setPaused(false); setScreen("playing"); }}
                     onRestart={() => { setPaused(false); startGame(); }}
                     onTitle={() => { setPaused(false); setScreen("title"); }}
+                    muted={muted}
+                    onToggleMute={toggleMute}
                 />
             )}
             {screen === "intro" && (

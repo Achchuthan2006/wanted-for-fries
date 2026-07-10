@@ -129,3 +129,18 @@ export function recordRun({ distance, fries }) {
 export function getBest() {
     return read().best || { distance: 0, fries: 0 };
 }
+
+// ---------- Settings (persisted prefs) ----------
+const DEFAULT_SETTINGS = { muted: false, reducedMotion: false };
+
+export function getSettings() {
+    const m = read();
+    return { ...DEFAULT_SETTINGS, ...(m.settings || {}) };
+}
+
+export function setSetting(key, value) {
+    const m = read();
+    m.settings = { ...DEFAULT_SETTINGS, ...(m.settings || {}), [key]: value };
+    write(m);
+    return m.settings;
+}

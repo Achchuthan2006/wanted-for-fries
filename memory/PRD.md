@@ -42,3 +42,14 @@ obstacles (cones, civilian cars, barriers), score & fries counter, game-over tic
 - P2: Boss police helicopter event
 - P2: Daily challenge / share score
 - P2: Multiple unlockable cars
+
+## V1.0 Polish Pass (2026-07)
+- Visual: replaced tiling perspective road IMAGE (had a hard mid-screen seam) with a
+  fully SEAMLESS CSS top-down road (asphalt crown, curbs, gutter shadows, edge lines,
+  moving tar joints + grain, baked horizon/foreground depth). Removes external image dep.
+- Audio: all SFX + music now route through a MASTER GAIN BUS -> DynamicsCompressor
+  (soft limiter) so stacked effects never clip; consistent mix. Global mute via setMuted().
+- Accessibility/UX: persisted Sound toggle (meta.getSettings/setSetting) on Title + Pause;
+  prefers-reduced-motion media query calms decorative loops/shake/flash.
+- Humor: deadpan "flip" billboards (DRIVE SAFE -> WE TRIED., etc.) via world-prop system.
+- Files touched: frontend/src/index.css, sounds.js, meta.js, Game.jsx. Backend unchanged.

@@ -1,17 +1,37 @@
 // Simple Web Audio API SFX. Lazy-init on first user gesture.
 let ctx = null;
 let unlocked = false;
+let masterGain = null;   // global bus — every voice routes here (enables clean mix + mute)
+let muted = false;
 
 function getCtx() {
     if (!ctx) {
         try {
             const AC = window.AudioContext || window.webkitAudioContext;
             ctx = new AC();
+            masterGain = ctx.createGain();
+            // Slightly below unity so simultaneous SFX + music never clip.
+            masterGain.gain.value = muted ? 0.0001 : 0.85;
+            // Gentle limiter so loud stacked effects (crash + siren) don't peak harshly.
+            const comp = ctx.createDynamicsCompressor();
+            comp.threshold.value = -14;
+            comp.knee.value = 24;
+            comp.ratio.value = 4;
+            comp.attack.value = 0.003;
+            comp.release.value = 0.18;
+            masterGain.connect(comp).connect(ctx.destination);
         } catch {
             return null;
         }
     }
     return ctx;
+}
+
+// Master bus every node connects to (falls back to destination if unavailable).
+function getBus() {
+    const c = getCtx();
+    if (!c) return null;
+    return masterGain || c.destination;
 }
 
 export function unlockAudio() {
@@ -20,6 +40,19 @@ export function unlockAudio() {
     if (c.state === 'suspended') c.resume();
     unlocked = true;
 }
+
+// Global mute toggle (persisted by caller). Smoothly ramps the whole mix.
+export function setMuted(m) {
+    muted = !!m;
+    const c = getCtx();
+    if (!c || !masterGain) return;
+    const t = c.currentTime;
+    const cur = Math.max(0.0001, masterGain.gain.value);
+    masterGain.gain.cancelScheduledValues(t);
+    masterGain.gain.setValueAtTime(cur, t);
+    masterGain.gain.linearRampToValueAtTime(muted ? 0.0001 : 0.85, t + 0.16);
+}
+export function isMuted() { return muted; }
 
 function tone({ freq = 440, type = 'sine', dur = 0.15, gain = 0.2, slide = 0 }) {
     const c = getCtx();
@@ -33,7 +66,7 @@ function tone({ freq = 440, type = 'sine', dur = 0.15, gain = 0.2, slide = 0 }) 
     g.gain.setValueAtTime(0.0001, t0);
     g.gain.exponentialRampToValueAtTime(gain, t0 + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    osc.connect(g).connect(c.destination);
+    osc.connect(g).connect(getBus());
     osc.start(t0);
     osc.stop(t0 + dur + 0.02);
 }
@@ -57,7 +90,7 @@ export const sfx = {
         og.gain.setValueAtTime(0.0001, t0);
         og.gain.exponentialRampToValueAtTime(0.18, t0 + 0.01);
         og.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.12);
-        osc.connect(og).connect(c.destination);
+        osc.connect(og).connect(getBus());
         osc.start(t0); osc.stop(t0 + 0.14);
         // Noise burst (crunch)
         const dur = 0.08;
@@ -73,7 +106,7 @@ export const sfx = {
         ng.gain.setValueAtTime(0.0001, t0);
         ng.gain.exponentialRampToValueAtTime(0.16, t0 + 0.005);
         ng.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-        src.connect(hp).connect(ng).connect(c.destination);
+        src.connect(hp).connect(ng).connect(getBus());
         src.start(t0);
     },
     heavenlyChoir: () => {
@@ -98,8 +131,8 @@ export const sfx = {
             g2.gain.setValueAtTime(0.0001, t0);
             g2.gain.exponentialRampToValueAtTime(0.04, t0 + 0.3 + i * 0.04);
             g2.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.8);
-            o.connect(g).connect(c.destination);
-            o2.connect(g2).connect(c.destination);
+            o.connect(g).connect(getBus());
+            o2.connect(g2).connect(getBus());
             o.start(t0); o.stop(t0 + 1.9);
             o2.start(t0); o2.stop(t0 + 1.9);
         });
@@ -148,7 +181,7 @@ export const sfx = {
         g.gain.setValueAtTime(0.0001, t0);
         g.gain.exponentialRampToValueAtTime(0.22, t0 + 0.015);
         g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-        src.connect(bp).connect(g).connect(c.destination);
+        src.connect(bp).connect(g).connect(getBus());
         src.start(t0);
         // Tiny "key click" tone at the start
         const click = c.createOscillator();
@@ -158,7 +191,7 @@ export const sfx = {
         cg.gain.setValueAtTime(0.0001, t0);
         cg.gain.exponentialRampToValueAtTime(0.12, t0 + 0.005);
         cg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.05);
-        click.connect(cg).connect(c.destination);
+        click.connect(cg).connect(getBus());
         click.start(t0);
         click.stop(t0 + 0.06);
     },
@@ -192,7 +225,7 @@ export const sfx = {
         g.gain.setValueAtTime(0.0001, t0);
         g.gain.exponentialRampToValueAtTime(0.16, t0 + 0.02);
         g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-        src.connect(bp).connect(g).connect(c.destination);
+        src.connect(bp).connect(g).connect(getBus());
         src.start(t0);
     },
     bassDrop: () => {
@@ -208,7 +241,7 @@ export const sfx = {
         g.gain.setValueAtTime(0.0001, t0);
         g.gain.exponentialRampToValueAtTime(0.34, t0 + 0.04);
         g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.3);
-        osc.connect(g).connect(c.destination);
+        osc.connect(g).connect(getBus());
         osc.start(t0); osc.stop(t0 + 1.35);
         // Reverse-cymbal sweep (white noise high-pass rising)
         const dur = 0.7;
@@ -225,7 +258,7 @@ export const sfx = {
         ng.gain.setValueAtTime(0.0001, t0);
         ng.gain.exponentialRampToValueAtTime(0.18, t0 + dur);
         ng.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.05);
-        src.connect(hp).connect(ng).connect(c.destination);
+        src.connect(hp).connect(ng).connect(getBus());
         src.start(t0);
         // Hard kick at the drop
         setTimeout(() => {
@@ -237,7 +270,7 @@ export const sfx = {
             kg.gain.setValueAtTime(0.0001, c.currentTime);
             kg.gain.exponentialRampToValueAtTime(0.5, c.currentTime + 0.005);
             kg.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.35);
-            k.connect(kg).connect(c.destination);
+            k.connect(kg).connect(getBus());
             k.start();
             k.stop(c.currentTime + 0.4);
         }, 750);
@@ -260,7 +293,7 @@ class MusicEngine {
         this.timer = null;
         this.master = audioCtx.createGain();
         this.master.gain.value = 0.0001;
-        this.master.connect(audioCtx.destination);
+        this.master.connect(masterGain || audioCtx.destination);
         this.heartbeatOn = false;
         this.sirenLoopOn = false;
         this._sirenIntervalId = null;
@@ -398,7 +431,7 @@ class MusicEngine {
             g.gain.setValueAtTime(0.0001, t);
             g.gain.exponentialRampToValueAtTime(0.32, t + 0.01);
             g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
-            o.connect(g).connect(this.c.destination);
+            o.connect(g).connect(getBus());
             o.start(t); o.stop(t + 0.2);
             // second thump (lub-DUB)
             setTimeout(() => {
@@ -412,7 +445,7 @@ class MusicEngine {
                 g2.gain.setValueAtTime(0.0001, t2);
                 g2.gain.exponentialRampToValueAtTime(0.24, t2 + 0.01);
                 g2.gain.exponentialRampToValueAtTime(0.0001, t2 + 0.16);
-                o2.connect(g2).connect(this.c.destination);
+                o2.connect(g2).connect(getBus());
                 o2.start(t2); o2.stop(t2 + 0.2);
             }, 160);
             setTimeout(thump, 820);
@@ -438,7 +471,7 @@ class MusicEngine {
             g.gain.setValueAtTime(0.0001, t);
             g.gain.exponentialRampToValueAtTime(0.05, t + 0.04);
             g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
-            o.connect(g).connect(c.destination);
+            o.connect(g).connect(getBus());
             o.start(t); o.stop(t + 0.6);
         };
         this._sirenIntervalId = setInterval(playOne, 700);
